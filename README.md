@@ -7,13 +7,15 @@ NNP-I 1150 (Spring Hill). The card is a PCIe accelerator with a small x86
 SoC on board. The host talks to it through an interface called ICE, and the
 inference engine is called DELPHI.
 
-The short version: I can power the card up, talk to the host interface, read
-the accelerator's configuration, and boot a Linux image on the x86 cores.
-I could not get DELPHI to execute anything. The firmware that dispatches
-work to it (TLC, `cve_image*.bin`) is not in any image, driver package or
-archive I have. The x86 cores do run PyTorch, and that part works well
-enough to be useful. They also get an SSH login and a disk that survives a
-reboot.
+The short version: I can power the card up, talk to the host interface, boot
+Linux on the x86 cores, **and drive `ICE0..ICE3` / `DELPHI` directly without
+the closed-source TLC firmware (`cve_image*.bin`)**. Using `MS_CFG=2` (config
+blob fetch mode), the card runs real `FP16` and `INT8` matrix multiplies:
+**22.32 GFLOPS** peak FP16 (4 cores, bit-exact), **73.9 GOPS** peak INT8,
+**6.18 ms** end-to-end `128×128×128` FP16 GEMM (`max_err=0.0000`), and a
+2-layer MLP demo at **12,964 samples/s**. See
+[docs/delphi-ms-cfg2.md](docs/delphi-ms-cfg2.md) and [ice-delphi/](ice-delphi/).
+The x86 cores also run PyTorch with SSH and persistent disk access.
 
 ## Driver release status
 

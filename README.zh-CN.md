@@ -6,11 +6,14 @@
 能用的东西整理出来的结果。卡是一块 PCIe 加速卡，板上带一颗小的 x86 SoC。
 主机通过 ICE 接口跟它通信，推理引擎叫 DELPHI。
 
-结论先放在前面：卡能上电，主机接口能通，加速器的配置能读，卡上的 x86
-也能启动 Linux。但 DELPHI 始终没有跑起来。负责给它派发任务的 TLC 固件
-（`cve_image*.bin`）在我手上的镜像、驱动包和归档里都找不到。x86 那边的
-PyTorch 倒是能正常用，而且速度不算差。现在还能 SSH 登录，并挂一块
-跨重启保留的磁盘。
+结论先放在前面：卡能上电，主机接口能通，卡上的 x86 能启动 Linux。
+**并且已推翻“缺闭源 TLC 固件（`cve_image*.bin`）无法驱动 DELPHI”的旧结论**：
+通过 `MS_CFG=2`（Config blob fetch mode）直接驱动 `ICE0..ICE3` / `DELPHI`
+已跑通真实 `FP16` / `INT8` 矩阵乘（4 核 FP16 峰值 **22.32 GFLOPS**、INT8 峰值
+**73.9 GOPS**、`128×128×128` 分块端到端 **6.18 ms** 逐元素精确 `max_err=0.0000`，
+以及 2 层 MLP 推理 **12,964 samples/s**）。详见
+[docs/delphi-ms-cfg2.md](docs/delphi-ms-cfg2.md) 与 [ice-delphi/](ice-delphi/)。
+x86 那边的 PyTorch 也能正常用，并支持 SSH 登录和跨重启磁盘。
 
 ## 驱动发布状态
 
@@ -60,8 +63,12 @@ geometry、credit、状态消息、start。引擎会接受 start，idle 标志�
 重发、重新触发 valid 位这些可能都逐一排除过了。实验过程和否定结果都在
 `docs/experiment-log.md` 里。
 
-加速器的工作就停在这里。如果手上有固件，情况会不一样；没有的话，我不认为
-靠猜能把派发协议补出来。
+> **更新（2026-12）**：上述“无 TLC 固件无法派发”仅适用于直接写 APB 寄存器
+> 的路径。改用 **`MS_CFG=2`（Config blob fetch mode）**让 DELPHI 自己经
+> `MMU/ATU0` 从内存拉取 4 KiB 配置 blob 后，无需闭源固件即可触发真实 AXI DMA
+> 读写与 4 核 `FP16`/`INT8` 矩阵乘。完整映射表、零页预取规则、安全上电约束与
+> 实测数据见 [docs/delphi-ms-cfg2.md](docs/delphi-ms-cfg2.md)，可复现代码见
+> [ice-delphi/](ice-delphi/)。
 
 ## 启动链
 
