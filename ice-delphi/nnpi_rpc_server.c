@@ -113,16 +113,12 @@ static uint64_t now_ns(void) {
 }
 
 static inline void init_ice_mmu(volatile uint8_t *ice, uint64_t pt1_pa) {
+    /* Only ATU0 is needed; hardware DMA is cache-coherent with x86 CPU cache */
     w32(ice, 0x9104, 0); w32(ice, 0x9108, 0); w32(ice, 0x9100, 0xff);
     w32(ice, 0x9384, 0); w32(ice, 0x9388, 0); w32(ice, 0x9380, 0xffffffff);
     w32(ice, 0x1000, 1);
-    uint32_t pt_base = (uint32_t)(pt1_pa >> 12);
-    for (int a = 0; a < 4; a++) {
-        uint32_t base = 0x1400 + a * 0x80;
-        w32(ice, base + 0x00, 0x0000ffff);
-        w32(ice, base + 0x04, pt_base);
-        w32(ice, base + 0x00, 0x0000ffff);
-    }
+    w32(ice, 0x1404, (uint32_t)(pt1_pa >> 12));
+    w32(ice, 0x1400, 0x0000ffff);
 }
 
 static void fill_fp16_blob(uint32_t *b, uint32_t vaB, uint32_t vaA, uint32_t vaC) {
@@ -315,8 +311,6 @@ int main(void) {
                         memcpy(tA[c] + m * tk * esz, A + ((t.m0 + m) * K + t.k0) * esz, t.bk * esz);
                     for (uint32_t k = 0; k < t.bk; k++)
                         memcpy(tB[c] + k * tn * esz, B + ((t.k0 + k) * N + t.n0) * esz, t.bn * esz);
-                    flush_range(tA[c], a_bytes);
-                    flush_range(tB[c], b_bytes);
                 }
                 fast_power_cycle_4(bar0);
                 volatile uint8_t *ice[4];
@@ -347,21 +341,21 @@ int main(void) {
                 }
                 hw_us += (double)(t_done - t0) / 1000.0;
                 if (is_int8) {
+                    __sync_synchronize();
                     for (volatile int dly = 0; dly < 300; dly++) {}
                     int32_t *Ci = (int32_t *)C;
                     for (uint32_t c = 0; c < nact; c++) {
                         Tile t = tiles[ti + c];
-                        flush_range(tC[c], c_bytes);
                         int32_t *tc = (int32_t *)tC[c];
                         for (uint32_t m = 0; m < t.bm; m++)
                             for (uint32_t n = 0; n < t.bn; n++)
                                 Ci[(t.m0 + m) * N + (t.n0 + n)] += tc[m * tn + n];
                     }
                 } else {
+                    __sync_synchronize();
                     float *Cf = (float *)C;
                     for (uint32_t c = 0; c < nact; c++) {
                         Tile t = tiles[ti + c];
-                        flush_range(tC[c], c_bytes);
                         uint16_t *tc = (uint16_t *)tC[c];
                         for (uint32_t m = 0; m < t.bm; m++)
                             for (uint32_t n = 0; n < t.bn; n++)

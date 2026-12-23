@@ -18,11 +18,11 @@ The entire stack now works end-to-end **without the closed-source TLC/IVP/ASIP f
 |---|---|---|---|---|
 | 4-ICE `FP16` peak | `32×32×64` × 4 | `23.5 us` / **`22.32 GFLOPS`** | — | `8192/8192` exact |
 | 4-ICE `INT8` peak | `16×64×256` × 4 | `28.4 us` / **`73.9 GOPS`** (`14.8 GB/s` read) | — | — |
-| Tiled `FP16` GEMM (v3 RPC) | `128×128×128` | `371 us` / **`11.31 GFLOPS`** | **`4.59 ms`** / **`0.91 GFLOPS`** | `16384/16384`, `max_err=0.0000` |
-| Tiled `INT8` GEMM (v3 RPC) | `64×128×256` | `122 us` / **`34.38 GOPS`** | **`2.08 ms`** / **`2.02 GOPS`** | `16384/16384`, `max_err=0` |
+| Tiled `FP16` GEMM (v4 RPC) | `128×128×128` | `408 us` / **`10.28 GFLOPS`** | **`2.57 ms`** / **`1.63 GFLOPS`** | `16384/16384`, `max_err=0.0000` |
+| Tiled `INT8` GEMM (v4 RPC) | `64×128×256` | `124 us` / **`33.83 GOPS`** | **`0.85 ms`** / **`4.93 GOPS`** | `16384/16384`, `max_err=0` |
 | 2-layer MLP demo | `B=32, 128→128→64, ReLU` | `131.1 us` / **`11.99 GFLOPS`** | **`2.47 ms`** / **`12,964 samples/s`** | `2048/2048`, `max_err=0.0000` |
 
-> **Wall-clock speedup**: `128×128×128` `FP16` GEMM dropped from **`128.2 ms`** (1-core, `usleep(10)`) to `6.40 ms` (4-core fast poll), `6.18 ms` (`performance` governor), and **`4.59 ms`** in v3 (single-step `0xf0` power cycle + skipping `tC` pre-zero/flush) — a **28× end-to-end speedup**.
+> **Wall-clock speedup**: `128×128×128` `FP16` GEMM dropped from **`128.2 ms`** (1-core, `usleep(10)`) to `6.40 ms` (4-core fast poll), `6.18 ms` (`performance` governor), `4.59 ms` in v3, and **`2.57 ms`** in v4 (verified cache-coherent DMA with zero `clflush` + `ATU0` only) — a **50× end-to-end speedup**. `INT8 64×128×256` dropped to **`0.85 ms`** (**`4.93 GOPS`** end-to-end).
 
 ## Driver release status
 
