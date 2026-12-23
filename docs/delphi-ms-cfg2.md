@@ -43,3 +43,11 @@
 | 2 层 MLP Demo | `B=32, 128→128→64, ReLU` | `131.1 us` / **`11.99 GFLOPS`** | **`2.47 ms`** / **`12,964 samples/s`** | `2048/2048`, `max_err=0.0000` |
 
 > 卡端 CPU 为 `NNP_I-1150 @ 0.80GHz`（4 线程，`intel_pstate`，`400 MHz..1.5 GHz`）；从 `powersave` 切到 `performance` 后运行中频率升至 ~`563 MHz`，`128×128×128` 墙钟从 `6.40 ms` 微降至 `6.18 ms`。
+
+## 后续验证：`INT8` `8192 B` 精确写回与宿主机 RPC 协处理器（v2）
+
+- **`INT8` `32×64×64`（`8192 B` `ORAM` 写回）已验证 100% 精确**：
+  - 此前 `C[0]=256` 放大系测试缓冲预填了 `128 KB` `matB` 被预取叠加所致；硬件本身无 `4×` 复制，且 `ORAM` 单次写回支持 `8192 B`（`last_wr_dw=2047`）。
+- **Windows 宿主机 → 卡端 `4× ICE` 常驻 RPC 协处理器**（`ice-delphi/nnpi_rpc_server.c` + `ice-delphi/test_rpc_v2.py`）：
+  - `FP16 128×128×128`：`exact=16384/16384`，`hw=352 us`（**`11.92 GFLOPS`**），`card_wall=6.06 ms`。
+  - `INT8 64×128×128`：`exact=8192/8192`，`max_err=0`，`hw=52 us`（**`40.33 GOPS`**），`card_wall=1.69 ms`，`host_rtt=31.69 ms`。
